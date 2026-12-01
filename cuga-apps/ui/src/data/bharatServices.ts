@@ -1,11 +1,11 @@
 /**
- * Bharat Core Services — agents built for India, hosted together in the
- * `bharat-core-cuga-agent-app` Code Engine app. That app is EXTERNAL to the all-in-one:
- * its own repo, image, secret and sign-in (see build/external/apps/bharat-core-cuga-agent-app.conf).
+ * Bharat Core Services — agents built for India. Each runs as an EXTERNAL Code
+ * Engine app (`ceApp`): its own repo, image and secret, outside the all-in-one
+ * (see build/external/apps/<ceApp>.conf).
  *
  * Each entry becomes a row in the "Bharat Core Services" list on the home page.
- * To add a service: add an entry here with the path it is served at inside
- * bharat-core-cuga-agent-app. No other UI change is needed.
+ * To add a service: add an entry here with its Code Engine app and the path it
+ * is served at. No other UI change is needed.
  */
 export interface BharatService {
   id: string
@@ -49,5 +49,16 @@ export const BHARAT_SERVICES: BharatService[] = [
     path: '/',
     localUrl: 'http://localhost:28831/',
     url: 'https://bharat-core-cuga-agent-app.1gxwxi8kos9y.us-east.codeengine.appdomain.cloud/',
+  },
+  {
+    id: 'interact-rag',
+    name: 'InterACT-RAG (Research agents)',
+    description:
+      'Ask a question in Telugu about a collection of Telugu articles. Three CUGA agents research it together: one plans, one decides each next step, one runs the searches. Watch every step live, then read the answer in Telugu or English.',
+    facts: ['3 CUGA agents', 'Telugu', 'Live agent trace'],
+    ceApp: 'bharat-core-interact-rag',
+    path: '/',
+    localUrl: 'http://localhost:8080/',
+    url: 'https://bharat-core-interact-rag.1gxwxi8kos9y.us-east.codeengine.appdomain.cloud/',
   },
 ]
