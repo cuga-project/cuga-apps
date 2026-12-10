@@ -147,7 +147,7 @@ function AppCard({ uc, index }: { uc: UseCase; index: number }) {
   )
 }
 
-// ── Bharat Core Services band (bharat-core-cuga-agent-app, outside the all-in-one) ──
+// ── Bharat Core Services band (each service is its own CE app, outside the all-in-one) ──
 
 function BharatCoreServices() {
   if (BHARAT_SERVICES.length === 0) return null
@@ -175,8 +175,8 @@ function BharatCoreServices() {
           </div>
           <div>
             <p className="text-lg text-white/75 leading-relaxed mb-5">
-              <strong className="text-white font-medium">Bharat Core</strong> — {BHARAT_CORE.tagline}. Try its first
-              CUGA-powered service below.
+              <strong className="text-white font-medium">Bharat Core</strong> — {BHARAT_CORE.tagline}. Try its
+              CUGA-powered {BHARAT_SERVICES.length > 1 ? 'services' : 'service'} below.
             </p>
             <a href={trackedLink('bharat-core', 'band', BHARAT_CORE.url)} target="_blank" rel="noopener noreferrer"
                className="inline-flex items-center gap-10 h-12 px-5 rounded bg-[#ff9933] hover:bg-[#ff8a14] text-[#1a1205] text-[15px] font-semibold transition-colors">
@@ -198,39 +198,33 @@ function BharatCoreServices() {
 
         <ul className={`grid gap-5 ${BHARAT_SERVICES.length > 1 ? 'lg:grid-cols-2' : ''}`}>
           {BHARAT_SERVICES.map((svc) => {
-            const href = resolveServiceUrl(svc.ceApp, svc.path, svc.localUrl, svc.url)
+            // Open goes through the usage collector (/go/<id>) so the click is
+            // counted; it falls back to the direct URL when there's no collector.
+            const direct = resolveServiceUrl(svc.ceApp, svc.path, svc.localUrl, svc.url)
             return (
-              <li key={svc.id} className="rounded-xl bg-white text-[#16181d] shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)] overflow-hidden">
-                <div className="grid md:grid-cols-[1fr_auto] gap-6 p-6 md:p-8 items-center">
-                  <div>
-                    <div className="flex flex-wrap gap-1.5 mb-3">
-                      {svc.facts.map((f, i) => (
-                        <span key={f}
-                              className={`font-mono text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-sm ${
-                                i === 0 ? 'bg-[#ff9933] text-[#1a1205] font-semibold' : 'border border-[#e2e6ec] text-[#5d6677]'}`}>
-                          {f}
-                        </span>
-                      ))}
-                    </div>
-                    <a href={href} target="_blank" rel="noopener noreferrer"
-                       className="font-display text-2xl md:text-[28px] font-medium tracking-tight hover:text-[#0f62fe] transition-colors">
-                      {svc.name}
-                    </a>
-                    <p className="text-[15px] text-[#5d6677] leading-relaxed mt-2 max-w-3xl">{svc.description}</p>
+              <li key={svc.id} className="flex flex-col rounded-xl bg-white text-[#16181d] shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)] overflow-hidden">
+                <div className="flex flex-col flex-1 p-6 md:p-8">
+                  <div className="flex flex-wrap gap-1.5 mb-4">
+                    {svc.facts.map((f, i) => (
+                      <span key={f}
+                            className={`font-mono text-[11px] uppercase tracking-wider px-2 py-0.5 rounded-sm ${
+                              i === 0 ? 'bg-[#ff9933] text-[#1a1205] font-semibold' : 'border border-[#e2e6ec] text-[#5d6677]'}`}>
+                        {f}
+                      </span>
+                    ))}
                   </div>
-                  <div className="flex flex-col sm:flex-row md:flex-col gap-3 md:w-60">
-                    <a href={href} target="_blank" rel="noopener noreferrer"
-                       className="flex items-center justify-between gap-6 h-12 px-5 rounded bg-[#0f62fe] hover:bg-[#0353e9] text-white text-[15px] font-medium transition-colors">
-                      Open <ArrowUR />
-                    </a>
-                    <a href={trackedLink('bharat-core', 'card', BHARAT_CORE.url)} target="_blank" rel="noopener noreferrer"
-                       className="flex items-center justify-between gap-6 h-12 px-5 rounded border border-[#ff9933] text-[#b35900] hover:bg-[#ff9933] hover:text-[#1a1205] text-[15px] font-medium transition-colors">
-                      Check out Bharat Core <ArrowUR />
-                    </a>
-                  </div>
+                  <a href={trackedLink(svc.id, 'title', direct)} target="_blank" rel="noopener noreferrer"
+                     className="font-display text-2xl md:text-[28px] font-medium tracking-tight leading-tight hover:text-[#0f62fe] transition-colors">
+                    {svc.name}
+                  </a>
+                  <p className="text-[15px] text-[#5d6677] leading-relaxed mt-3 flex-1">{svc.description}</p>
                 </div>
-                <div className="px-6 md:px-8 py-3 border-t border-[#e2e6ec] bg-[#f5f7fa] text-xs text-[#5d6677]">
-                  Opens in a new tab and asks you to sign in.
+                <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 md:px-8 py-4 border-t border-[#e2e6ec] bg-[#f5f7fa]">
+                  <span className="text-xs text-[#5d6677]">{svc.note}</span>
+                  <a href={trackedLink(svc.id, 'open', direct)} target="_blank" rel="noopener noreferrer"
+                     className="inline-flex items-center gap-8 h-11 px-5 rounded bg-[#0f62fe] hover:bg-[#0353e9] text-white text-[15px] font-medium transition-colors">
+                    Open {svc.name.replace(/\s*\(.*\)$/, '')} <ArrowUR />
+                  </a>
                 </div>
               </li>
             )
@@ -326,7 +320,7 @@ export default function Home() {
               <a href="#bharat-core"
                  className="group inline-flex items-center gap-3 mb-8 pl-1 pr-4 py-1 rounded-full border border-[#ff9933]/50 bg-[#ff9933]/[0.08] hover:bg-[#ff9933]/[0.16] transition-colors">
                 <span className="font-mono text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full bg-[#ff9933] text-[#1a1205]">New</span>
-                <span className="text-[13px] text-t1">Bharat Core: an Indic voice agent, in 11 languages</span>
+                <span className="text-[13px] text-t1">Bharat Core: {BHARAT_SERVICES.map((svc) => svc.short).join(' · ')}</span>
                 <span className="text-[#b35900] group-hover:translate-y-0.5 transition-transform" aria-hidden="true">↓</span>
               </a>
             )}

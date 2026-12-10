@@ -72,7 +72,7 @@ export USAGE_TOKEN=<same secret as the collector>     # if you set one
 and per day, with the same anonymised daily visitor hashes, saves them in the
 snapshot, and shows them on the dashboard's **Link clicks** tab. Only links in
 `USAGE_LINKS` redirect (JSON `{"id": "https://…"}`, merged over the built-in
-`{"bharat-core": "https://www.ibmbharatcore.info/"}`); anything else is a 404, and
+`{"bharat-core": "https://ibmbharatcore.info/"}`); anything else is a 404, and
 the target can't be set from the request, so it is not an open redirect. In the UI,
 wrap a button's URL with `trackedLink(id, button, url)` (`ui/src/data/deployment.ts`).
 

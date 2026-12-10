@@ -154,6 +154,11 @@ git -c credential.helper= -c credential.helper='!f(){ echo username=<hf-user>; e
   Bharat Core buttons are tracked as `ce-band|card|stats` / `hf-band|card|stats`;
   see the dashboard's **Link clicks** tab. Add a link: extend `USAGE_LINKS`, then use
   `trackedLink(id, button, url)` in the UI.
+  Bharat Core Services' Open/title buttons are tracked too (`/go/farm-assistant`,
+  `/go/interact-rag`, srcs `*-open|title`); `_LINK_APPS` in the collector joins each
+  link to the app's own `/track` usage (the ⇢ "used in app" row). **Order matters:**
+  the HF Space sends its clicks to prod's collector, so deploy prod (which carries the
+  new `_LINKS`) BEFORE publishing the Space, or those buttons 404.
 * **Tavily in the tool explorer**: listed when `TAVILY_API_KEY` is in its env; calls
   share an hourly budget (`EXPLORER_TAVILY_CALLS_PER_HOUR`, default 30).
 * **UI**: cuga.dev styling; app order in `SHOWCASE_ORDER` (`ui/src/pages/Home.tsx`);
