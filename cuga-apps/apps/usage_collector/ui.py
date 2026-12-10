@@ -298,7 +298,8 @@ _BODY = r"""
     </div>
     <p class="muted" style="margin:0 0 var(--cds-sp-05)">Outbound buttons that go through
       <code>/go/&lt;link&gt;?src=&lt;button&gt;</code>. The bold row is the link's total; the rows under it are
-      the individual buttons. Visitors are unique per day (anonymised, daily-salted).</p>
+      the individual buttons. For a link that opens a tracked app (Bharat Core Services), the ⇢ row is that
+      app's own usage, so you can follow a click into actual use. Visitors are unique per day (anonymised, daily-salted).</p>
     <div id="clicksWrap"><div class="empty">No link clicks recorded yet.</div></div>
   </section>
 
@@ -695,8 +696,17 @@ _BODY = r"""
       const name = total
         ? '<b>' + esc(r.link) + '</b>' + (r.url ? ' <a class="muted" href="' + esc(r.url) + '" target="_blank" rel="noopener">↗</a>' : '')
         : '<span class="muted" style="padding-left:1.2rem">↳ ' + esc(r.src) + '</span>';
-      return '<tr' + (total ? ' style="font-weight:600"' : '') + '><td class="app-name">' + name + '</td>' +
+      let tr = '<tr' + (total ? ' style="font-weight:600"' : '') + '><td class="app-name">' + name + '</td>' +
         winCells(r, CLICKS_METRIC + '_') + '<td class="muted">' + ago(r.last_ts) + '</td></tr>';
+      // A link that opens a tracked app: follow the click into the app's own
+      // usage (requests or visitors it reported to /track), same windows.
+      if (total && r.app) {
+        tr += '<tr class="app-usage"><td class="app-name"><span class="muted" style="padding-left:1.2rem">⇢ used in app <code>' +
+          esc(r.app) + '</code> (' + (CLICKS_METRIC === 'clicks' ? 'requests' : 'visitors') + ')</span></td>' +
+          winCells(r, CLICKS_METRIC === 'clicks' ? 'app_requests_' : 'app_uniques_') +
+          '<td class="muted">' + ago(r.app_last_ts) + '</td></tr>';
+      }
+      return tr;
     }).join('');
     wrap.innerHTML = '<table><thead><tr><th>Link · button</th>' +
       winHeaders(CLICKS_METRIC === 'clicks' ? 'Clicks' : 'Unique visitors') +

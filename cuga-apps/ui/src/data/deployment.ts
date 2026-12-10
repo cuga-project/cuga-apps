@@ -96,7 +96,7 @@ const CE_APP_BY_ID: Record<string, string> = {
 // the tile's appUrl (http://localhost:<port>) like any other app.
 // Keep in sync with build/external/apps/<app>.conf (UI_ID → CE_APP).
 const EXTERNAL_APP_BY_ID: Record<string, string> = {
-  // (none yet — Farm Assistant is listed under Bharat Core Services; see bharatServices.ts)
+  // (none yet — Farm Assistant and InterACT-RAG are listed under Bharat Core Services; see bharatServices.ts)
 }
 
 const ceAppUrl = (ceName: string): string =>

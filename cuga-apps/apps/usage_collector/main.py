@@ -95,11 +95,30 @@ _DASH_TOKEN = os.getenv("USAGE_DASHBOARD_TOKEN", "").strip()
 
 # Outbound links counted by GET /go/<link>. Only these ids redirect, and only to
 # these URLs. Override/extend with USAGE_LINKS='{"id": "https://…", …}'.
-_LINKS: dict[str, str] = {"bharat-core": "https://www.ibmbharatcore.info/"}
+_LINKS: dict[str, str] = {
+    "bharat-core": "https://ibmbharatcore.info/",
+    # Bharat Core Services — the gallery's "Open" buttons. Keep in sync with
+    # cuga-apps/ui/src/data/bharatServices.ts (id → url).
+    "farm-assistant": "https://bharat-core-cuga-agent-app.1gxwxi8kos9y.us-east.codeengine.appdomain.cloud/",
+    "interact-rag": "https://interact-rag.2co0ypehfkpn.eu-gb.codeengine.appdomain.cloud/",
+}
 try:
     _LINKS.update({str(k)[:40]: str(v) for k, v in
                    json.loads(os.getenv("USAGE_LINKS", "") or "{}").items()
                    if str(v).startswith("https://")})
+except Exception:  # noqa: BLE001
+    pass
+# Links that open an app which reports its own usage to this collector
+# (/track with app=<name>): link id → that app name. The "Link clicks" tab shows
+# the app's requests under the link, so a click on the gallery can be followed
+# into actual use. Extend with USAGE_LINK_APPS='{"link": "app", …}'.
+_LINK_APPS: dict[str, str] = {
+    "farm-assistant": "farm_assistant",
+    "interact-rag": "interact-rag",
+}
+try:
+    _LINK_APPS.update({str(k)[:40]: str(v)[:64] for k, v in
+                       json.loads(os.getenv("USAGE_LINK_APPS", "") or "{}").items()})
 except Exception:  # noqa: BLE001
     pass
 _SALT = os.getenv("USAGE_SALT", "cuga-usage")
@@ -266,6 +285,33 @@ class _Store:
                 row[f"clicks_{w}"] = a["clicks"][w]
                 row[f"visitors_{w}"] = a["visitors"][w]
             rows.append(row)
+        rows.sort(key=lambda r: (r["link"], r["src"] != "*", -r["clicks_total"]))
+        return rows
+
+    def _clicks_with_app_usage(self, ctx: tuple, apps: list[dict]) -> list[dict]:
+        """Click rows, plus — on each link's total row whose link opens a
+        tracked app (_LINK_APPS) — that app's own windowed requests/visitors
+        (`app`, `app_requests_<w>`, `app_uniques_<w>`). A linked app with usage
+        but no clicks yet still gets a (zero-click) row."""
+        rows = self._clicks_rollup(ctx)
+        by_app = {a["app"]: a for a in apps}
+        have = {r["link"] for r in rows}
+        for link, app in _LINK_APPS.items():
+            if link not in have and app in by_app:
+                row = {"link": link, "src": "*", "url": _LINKS.get(link, ""), "last_ts": 0.0}
+                for w in WINDOW_KEYS:
+                    row[f"clicks_{w}"] = row[f"visitors_{w}"] = 0
+                rows.append(row)
+        for r in rows:
+            app = _LINK_APPS.get(r["link"])
+            if r["src"] != "*" or not app:
+                continue
+            a = by_app.get(app, {})
+            r["app"] = app
+            r["app_last_ts"] = a.get("last_ts", 0.0)
+            for w in WINDOW_KEYS:
+                r[f"app_requests_{w}"] = a.get(f"requests_{w}", 0)
+                r[f"app_uniques_{w}"] = a.get(f"uniques_{w}", 0)
         rows.sort(key=lambda r: (r["link"], r["src"] != "*", -r["clicks_total"]))
         return rows
 
@@ -539,7 +585,7 @@ class _Store:
                 "apps": apps,
                 "providers": providers,
                 "mcp": {"servers": mcp_servers, "series": mcp_series},
-                "clicks": self._clicks_rollup(ctx),
+                "clicks": self._clicks_with_app_usage(ctx, apps),
                 "utterances": {"total": utt_total, "today": utt_today,
                                "windows": utt_w, "recent": recent_utts},
                 "series": {"api_calls": series_api, "visits": series_visits,

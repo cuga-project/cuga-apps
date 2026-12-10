@@ -15,7 +15,7 @@ Use this when an app needs one of:
 | App | Repo | CE app | Why external |
 |---|---|---|---|
 | `bharat-core-cuga-agent-app` | [CUGA-Voice-RAG-Agent](https://github.ibm.com/Anupama-Murthi/CUGA-Voice-RAG-Agent) | `bharat-core-cuga-agent-app` | Users enter their own Sarvam key; 2.2 GB embedding model + baked index |
-| `bharat-core-interact-rag` | [cuga-interact-rag](https://github.ibm.com/bharat-core/cuga-interact-rag) (`Dockerfile.ce`) | `bharat-core-interact-rag` | Its own retrieval engine (JDK 21 + Pyserini/FAISS) next to the CUGA pipeline; sample corpus indexed at startup |
+| `bharat-core-interact-rag` | [cuga-interact-rag](https://github.ibm.com/bharat-core/cuga-interact-rag) (`Dockerfile.ce`) | `interact-rag` (ce-cugaplusplus, eu-gb) | Its own retrieval engine (JDK 21 + Pyserini/FAISS) next to the CUGA pipeline; sample corpus indexed at startup |
 
 ## Files
 
