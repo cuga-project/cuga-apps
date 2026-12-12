@@ -332,3 +332,119 @@ def stars(gh, repo: str) -> dict[str, Any]:
     total = int(meta.get("stargazers_count", 0))
     url = f"https://github.com/{repo}"
     return {"repo": repo, "url": url, "total": total, "line": f"⭐ {repo} now has {total} stars · {url}"}
+
+
+# ── trending: new repos taking off ──────────────────────────────────────────────────────────────
+_MD_NOISE = [
+    (re.compile(r"<[^>]+>"), " "),                      # html tags (badges, centered logos)
+    (re.compile(r"!\[[^\]]*\]\([^)]*\)"), " "),         # images
+    (re.compile(r"\[([^\]]*)\]\([^)]*\)"), r"\1"),      # links -> their text
+    (re.compile(r"^#+\s*", re.M), ""),                  # heading marks
+    (re.compile(r"```.*?```", re.S), " "),              # code blocks
+    (re.compile(r"\s+"), " "),
+]
+
+
+def _readme_excerpt(gh, full_name: str, chars: int) -> str:
+    if chars <= 0:
+        return ""
+    try:
+        data, _ = gh.get(f"/repos/{full_name}/readme")
+    except Exception:  # noqa: BLE001 — a repo without a README is still trending
+        return ""
+    import base64
+
+    try:
+        text = base64.b64decode(data.get("content") or "").decode("utf-8", "replace")
+    except Exception:  # noqa: BLE001
+        return ""
+    for rx, rep in _MD_NOISE:
+        text = rx.sub(rep, text)
+    text = text.strip()
+    return text[:chars] + ("…" if len(text) > chars else "")
+
+
+_THROWAWAY_LOGIN = re.compile(r"^[a-z]{6,}(19|20)\d{2}$")  # e.g. credoksopho1984: star-farm accounts
+
+
+_ACCOUNT_CREATED: dict[str, datetime | None] = {}  # owner -> account creation time (never changes)
+
+
+def _norm_name(full_name: str) -> str:
+    return re.sub(r"[^a-z]", "", full_name.split("/")[-1].lower())
+
+
+def _suspicious(gh, it: dict, seen_names: set[str], now: datetime, min_account_days: int) -> str:
+    """Why a search hit looks like a star-farmed copy ('' when it looks real). New repos with bought
+    stars are a known malware channel, and this list is posted to people as worth a look."""
+    owner = (it.get("owner") or {}).get("login") or ""
+    if it.get("fork"):
+        return "fork"
+    if _THROWAWAY_LOGIN.match(owner):
+        return "throwaway-style account name"
+    name = _norm_name(it.get("full_name") or "")
+    if name and name in seen_names:
+        return "copy of a repo already listed"
+    if min_account_days > 0 and owner:
+        try:
+            if owner not in _ACCOUNT_CREATED:
+                user, _ = gh.get(f"/users/{owner}")
+                _ACCOUNT_CREATED[owner] = _ts(user.get("created_at"))
+            created = _ACCOUNT_CREATED[owner]
+            if created and (now - created).days < min_account_days:
+                return f"account is {(now - created).days} days old"
+        except Exception:  # noqa: BLE001 — can't tell; keep it
+            pass
+    return ""
+
+
+def trending_repos(gh, query: str = "", days: int = 7, min_stars: int = 100, limit: int = 10,
+                   language: str = "", readme_chars: int = 800, min_account_days: int = 60,
+                   now: datetime | None = None) -> dict[str, Any]:
+    """Repos CREATED in the last `days` with at least `min_stars`, most starred first (GitHub has no
+    trending API; new-and-starred is the usual stand-in). `names` is the list of full names, a
+    POLL's identity keys: a repo appears in it the first time it crosses `min_stars`."""
+    days = max(1, min(int(days or 7), 90))
+    limit = max(1, min(int(limit or 10), 25))
+    min_stars = max(0, int(min_stars or 0))
+    now = now or datetime.now(timezone.utc)
+    since = (now - timedelta(days=days)).date().isoformat()
+    q = " ".join(x for x in [(query or "").strip(), f"created:>={since}", f"stars:>={min_stars}",
+                             f"language:{language.strip()}" if (language or "").strip() else ""] if x)
+    data, _ = gh.get("/search/repositories", params={"q": q, "sort": "stars", "order": "desc",
+                                                     "per_page": min(100, limit * 5)})
+    items = data.get("items") or []
+    farmed = {n for n, c in Counter(_norm_name(it.get("full_name") or "") for it in items).items() if n and c >= 3}
+    repos, skipped, seen_names = [], [], set()
+    for it in items:
+        if len(repos) >= limit:
+            break
+        full = it.get("full_name") or ""
+        why = ("same name as 3+ other new repos (star farm)" if _norm_name(full) in farmed
+               else _suspicious(gh, it, seen_names, now, min_account_days))
+        if why:
+            skipped.append({"full_name": full, "why": why})
+            continue
+        seen_names.add(_norm_name(full))
+        repos.append({
+            "full_name": full,
+            "description": (it.get("description") or "").strip(),
+            "language": it.get("language") or "",
+            "stars": it.get("stargazers_count", 0),
+            "forks": it.get("forks_count", 0),
+            "topics": (it.get("topics") or [])[:8],
+            "created": _iso(_ts(it.get("created_at"))) if it.get("created_at") else "",
+            "url": it.get("html_url") or f"https://github.com/{full}",
+            "homepage": it.get("homepage") or "",
+            "readme_excerpt": _readme_excerpt(gh, full, readme_chars),
+        })
+    return {
+        "query": q,
+        "window_days": days,
+        "count": len(repos),
+        "names": [r["full_name"] for r in repos],
+        "repos": repos,
+        "skipped": skipped,
+        "lines": [f"⭐ {r['stars']:,}  {r['full_name']} ({r['language'] or 'n/a'}): {r['description'] or 'no description'}  {r['url']}"
+                  for r in repos],
+    }

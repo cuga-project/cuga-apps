@@ -6,6 +6,9 @@ Tools:
   - activity(repo, minutes)       PRs opened/merged and issues opened/closed in the window, plus one
                                   moving number (activity_cursor) for a POLL's change gate
   - stars(repo)                   the star total, for a POLL on stars
+  - trending_repos(query, days, min_stars, limit, language)
+                                  new repos taking off (created in the window, most starred first),
+                                  each with a README excerpt; names = a POLL's identity keys
 
 Read-only. Built for scheduled reports: the agent calls this ONCE and writes text from the JSON,
 instead of making 15-30 GitHub calls and counting by itself. Token: GITHUB_TOKEN from the file
@@ -77,6 +80,23 @@ def stars(repo: str) -> str:
         repo: owner/name, e.g. "cuga-project/cuga-agent".
     """
     return _run(lambda: service.stars(service.GitHub(), repo))
+
+
+@mcp.tool()
+def trending_repos(query: str = "", days: int = 7, min_stars: int = 100, limit: int = 10,
+                   language: str = "") -> str:
+    """New GitHub repos taking off: created in the last `days`, with at least `min_stars`, most
+    starred first. Each repo has full_name, description, language, stars, forks, topics, created,
+    url and a README excerpt (to say what the repo does). `names` lists the full names.
+
+    Args:
+        query: GitHub search terms, e.g. "agent OR llm OR mcp"; empty means any repo.
+        days: Window in days, ending now (default 7, max 90).
+        min_stars: Only repos with at least this many stars (default 100).
+        limit: How many repos (default 10, max 25).
+        language: Optional language filter, e.g. "python".
+    """
+    return _run(lambda: service.trending_repos(service.GitHub(), query, days, min_stars, limit, language))
 
 
 def _run(fn) -> str:

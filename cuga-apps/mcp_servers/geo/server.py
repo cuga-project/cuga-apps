@@ -372,10 +372,21 @@ def get_weather(city: str, travel_month: str = "") -> str:
     for day in data.get("weather", []):
         hourly = day.get("hourly") or []
         desc = (hourly[4] if len(hourly) > 4 else {}).get("weatherDesc", [{}])
+        chances = []
+        for h in hourly:
+            for k in ("chanceofrain", "chanceofsnow"):
+                try:
+                    chances.append(int(h.get(k) or 0))
+                except (TypeError, ValueError):
+                    pass
         forecast.append({
             "date":     day.get("date", ""),
             "min_c":    day.get("mintempC"),
             "max_c":    day.get("maxtempC"),
+            "min_f":    day.get("mintempF"),
+            "max_f":    day.get("maxtempF"),
+            # the day's highest hourly chance of rain or snow, in percent (None if wttr.in gave none)
+            "precip_chance_pct": max(chances) if chances else None,
             "summary":  (desc[0].get("value", "") if desc else ""),
         })
     return tool_result({
@@ -383,7 +394,9 @@ def get_weather(city: str, travel_month: str = "") -> str:
         "travel_month": travel_month,
         "current": {
             "temp_c":       cur.get("temp_C"),
+            "temp_f":       cur.get("temp_F"),
             "feels_like_c": cur.get("FeelsLikeC"),
+            "feels_like_f": cur.get("FeelsLikeF"),
             "humidity":     cur.get("humidity"),
             "desc":         (cur.get("weatherDesc") or [{}])[0].get("value", ""),
         },

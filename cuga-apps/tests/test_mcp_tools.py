@@ -211,6 +211,20 @@ class TestMcpKnowledge:
         assert "Attention" in data["title"]
 
     @pytest.mark.external
+    def test_hf_daily_papers(self):
+        data = _expect_ok(call_mcp_tool("knowledge", "hf_daily_papers", {"limit": 10}))
+        assert data["count"] == len(data["papers"]) == len(data["ids"]) > 0
+        p = data["papers"][0]
+        assert p["id"] and p["title"] and p["url"].endswith(p["id"])
+        assert [x["upvotes"] for x in data["papers"]] == sorted((x["upvotes"] for x in data["papers"]), reverse=True)
+
+    @pytest.mark.external
+    def test_hf_daily_papers_topic_filter_only_narrows(self):
+        every = _expect_ok(call_mcp_tool("knowledge", "hf_daily_papers", {"limit": 30}))
+        some = _expect_ok(call_mcp_tool("knowledge", "hf_daily_papers", {"limit": 30, "topics": ["zzz-no-such-topic"]}))
+        assert some["count"] == 0 and every["count"] > 0
+
+    @pytest.mark.external
     def test_search_books(self):
         data = _expect_ok(call_mcp_tool("knowledge", "search_books", {"query": "the hobbit", "max_results": 2}))
         assert any("Tolkien" in " ".join(b["authors"]) for b in data["books"])

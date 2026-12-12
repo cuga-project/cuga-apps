@@ -77,16 +77,33 @@ def get_crypto_price(symbol: str, vs_currency: str = "usd") -> str:
                 code="not_found",
             )
         d = data[slug]
+        chg = d.get(f"{vs_currency}_24h_change")
         return tool_result({
             "symbol":       symbol,
             "coingecko_id": slug,
             "vs_currency":  vs_currency,
             "price":        d.get(vs_currency),
-            "change_24h":   d.get(f"{vs_currency}_24h_change"),
+            "change_24h":   chg,  # already a percent: -0.14 means -0.14%
+            # ready to print, so a model never rescales the percent (one wrote -0.14 as -14.30%)
+            "change_24h_text": f"{chg:+.2f}%" if isinstance(chg, (int, float)) else None,
             "market_cap":   d.get(f"{vs_currency}_market_cap"),
         })
     except Exception as exc:
         return tool_error(f"CoinGecko failed: {exc}", code="upstream")
+
+
+_AV_LAST = [0.0]
+
+
+def _av_space(gap: float = 1.2) -> None:
+    """Alpha Vantage's free key refuses a second request within ~1 s ("spread out your requests"),
+    so an agent quoting two symbols back to back lost the second. Space calls in this process."""
+    import time as _t
+
+    wait = _AV_LAST[0] + gap - _t.monotonic()
+    if wait > 0:
+        _t.sleep(wait)
+    _AV_LAST[0] = _t.monotonic()
 
 
 @mcp.tool()
@@ -111,6 +128,7 @@ def get_stock_quote(symbol: str, api_key: str | None = None) -> str:
             "or set ALPHA_VANTAGE_API_KEY on the MCP server.",
             code="missing_key")
     try:
+        _av_space()
         data = get_json(_ALPHAVANTAGE, params={
             "function": "GLOBAL_QUOTE",
             "symbol": symbol.upper(),

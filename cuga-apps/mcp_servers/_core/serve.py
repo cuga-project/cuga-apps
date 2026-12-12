@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 
 try:
     # Standalone FastMCP (>= 4) — what cuga >= 0.4.5 installs alongside mcp 2.x,
@@ -25,7 +26,17 @@ def make_server(name: str) -> FastMCP:
 
 
 def run(server: FastMCP, port: int) -> None:
-    """Run the server as streamable-HTTP on <host>:<port>/mcp, binding all ifaces."""
+    """Run the server as streamable-HTTP on <host>:<port>/mcp, binding all ifaces.
+
+    With ``--stdio`` on the command line it speaks MCP over stdin/stdout instead, so an agent can
+    launch it as a subprocess (logging already goes to stderr, which keeps stdout clean).
+    """
+    if "--stdio" in sys.argv:
+        if _STANDALONE:
+            server.run(transport="stdio", show_banner=False)
+        else:
+            server.run(transport="stdio")
+        return
     host = os.getenv("MCP_BIND_HOST", "0.0.0.0")
     port = int(os.getenv("MCP_PORT_OVERRIDE", str(port)))
     if _STANDALONE:

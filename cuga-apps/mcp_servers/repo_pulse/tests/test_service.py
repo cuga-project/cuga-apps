@@ -281,3 +281,60 @@ def test_a_lasting_rate_limit_still_fails(monkeypatch):
         lambda r: httpx.Response(429, text="slow down")))
     with pytest.raises(RuntimeError, match="rate limit"):
         service.stars(gh, R)
+
+
+# ── trending_repos ──────────────────────────────────────────────────────────────────────────────
+def _hit(full, stars, fork=False):
+    owner = full.split("/")[0]
+    return {"full_name": full, "owner": {"login": owner}, "stargazers_count": stars, "fork": fork,
+            "description": f"{full} does things", "language": "Python", "forks_count": 1, "topics": ["agents"],
+            "created_at": "2026-11-01T00:00:00Z", "html_url": f"https://github.com/{full}"}
+
+
+class FakeTrending:
+    """Search hits: two real repos, a fork, a throwaway-named copy, a brand-new account, and a farm
+    of three same-named repos."""
+
+    ACCOUNTS = {"real": "2019-01-01T00:00:00Z", "also": "2020-01-01T00:00:00Z", "newbie": "2026-10-20T00:00:00Z",
+                "farmA": "2018-01-01T00:00:00Z", "farmB": "2018-01-01T00:00:00Z", "farmC": "2018-01-01T00:00:00Z"}
+
+    def __init__(self):
+        self.calls = []
+
+    def get(self, path, params=None, headers=None):
+        self.calls.append((path, dict(params or {})))
+        if path == "/search/repositories":
+            return {"items": [_hit("real/agent-kit", 900), _hit("farmA/config-checker", 800),
+                              _hit("someone/agent-kit-fork", 700, fork=True), _hit("credoksopho1984/agent-kit", 600),
+                              _hit("newbie/shiny", 500), _hit("farmB/config-checker", 450),
+                              _hit("farmC/config-checker", 400), _hit("also/llm-eval", 300)]}, {}
+        if path.startswith("/users/"):
+            return {"created_at": self.ACCOUNTS[path.split("/")[-1]]}, {}
+        if path.endswith("/readme"):
+            import base64
+            md = "# Title\n![badge](x.svg) <p>hi</p> A [kit](http://x) for **agents**.\n```py\ncode\n```"
+            return {"content": base64.b64encode(md.encode()).decode()}, {}
+        raise AssertionError(path)
+
+
+def test_trending_keeps_real_repos_and_says_why_it_skipped_the_rest():
+    service._ACCOUNT_CREATED.clear()
+    d = service.trending_repos(FakeTrending(), "agent OR llm", days=7, min_stars=100, limit=10, now=NOW)
+    assert d["names"] == ["real/agent-kit", "also/llm-eval"]
+    why = {s["full_name"]: s["why"] for s in d["skipped"]}
+    assert "star farm" in why["farmA/config-checker"] and "star farm" in why["farmC/config-checker"]
+    assert why["someone/agent-kit-fork"] == "fork"
+    assert why["credoksopho1984/agent-kit"] == "throwaway-style account name"
+    assert why["newbie/shiny"].startswith("account is 15 days old")
+
+
+def test_trending_query_window_and_readme_excerpt():
+    service._ACCOUNT_CREATED.clear()
+    gh = FakeTrending()
+    d = service.trending_repos(gh, "agent", days=7, min_stars=100, limit=1, now=NOW)
+    q = gh.calls[0][1]["q"]
+    assert q == "agent created:>=2026-10-28 stars:>=100" and gh.calls[0][1]["sort"] == "stars"
+    ex = d["repos"][0]["readme_excerpt"]
+    assert "badge" not in ex and "<p>" not in ex and "code" not in ex and "A kit for **agents**." in ex
+    assert d["lines"][0].startswith("⭐ 900  real/agent-kit (Python)")
+    json.dumps(d)

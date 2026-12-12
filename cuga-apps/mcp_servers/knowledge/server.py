@@ -5,6 +5,7 @@ Tools:
   - get_wikipedia_article(title, full)
   - search_arxiv(query, max_results, category)
   - get_arxiv_paper(arxiv_id)
+  - hf_daily_papers(topics, limit, date)
   - search_semantic_scholar(query, max_results)
   - get_paper_references(paper_id)
 
@@ -272,6 +273,71 @@ def search_arxiv(query: str, max_results: int = 6, category: str = "") -> str:
         return tool_result({"results": results})
     except Exception as exc:
         return tool_error(f"arXiv search failed: {exc}", code="upstream")
+
+
+_HF_DAILY = "https://huggingface.co/api/daily_papers"
+
+
+def _hf_paper(row: dict) -> dict:
+    p = row.get("paper") or {}
+    pid = str(p.get("id") or "").strip()
+    summary = re.sub(r"\s+", " ", str(p.get("summary") or row.get("summary") or "")).strip()
+    try:
+        upvotes = int(p.get("upvotes") or 0)
+    except (TypeError, ValueError):
+        upvotes = 0
+    return {
+        "id": pid,
+        "title": re.sub(r"\s+", " ", str(p.get("title") or row.get("title") or "")).strip(),
+        "upvotes": upvotes,
+        "summary": summary[:700] + ("…" if len(summary) > 700 else ""),
+        "authors": [a.get("name", "") for a in (p.get("authors") or [])[:5] if isinstance(a, dict)],
+        "keywords": list(p.get("ai_keywords") or [])[:8],
+        "published": str(p.get("publishedAt") or "")[:10],
+        "on_daily": str(p.get("submittedOnDailyAt") or row.get("publishedAt") or "")[:10],
+        "url": f"https://huggingface.co/papers/{pid}",
+        "arxiv_url": f"https://arxiv.org/abs/{pid}",
+    }
+
+
+def _matches(paper: dict, topics: list[str]) -> bool:
+    if not topics:
+        return True
+    hay = " ".join([paper["title"], paper["summary"], " ".join(paper["keywords"])]).lower()
+    return any(t.strip().lower() in hay for t in topics if t.strip())
+
+
+@mcp.tool()
+def hf_daily_papers(topics: list[str] | None = None, limit: int = 50, date: str = "") -> str:
+    """Hugging Face Daily Papers: the papers the community picked today, most upvoted first.
+
+    Each paper has an arXiv id, title, upvotes, summary, authors and links. Use `topics` to keep
+    only papers whose title, summary or keywords mention one of the phrases (case-insensitive),
+    e.g. ["agent", "LLM", "benchmark"]. The `ids` list holds the kept papers' ids, for watchers.
+
+    Args:
+        topics: Optional phrases to filter by; empty keeps every paper.
+        limit: How many daily papers to fetch before filtering (default 50, max 100).
+        date: Optional day as YYYY-MM-DD; empty means the latest daily list.
+    """
+    params: dict = {"limit": max(1, min(int(limit or 50), 100))}
+    if date.strip():
+        params["date"] = date.strip()
+    try:
+        rows = get_json(_HF_DAILY, params=params)
+        if not isinstance(rows, list):
+            return tool_error("Hugging Face returned an unexpected shape.", code="upstream")
+        papers = [_hf_paper(r) for r in rows if isinstance(r, dict)]
+        papers = [p for p in papers if p["id"] and _matches(p, topics or [])]
+        papers.sort(key=lambda p: p["upvotes"], reverse=True)
+        return tool_result({
+            "count": len(papers),
+            "topics": topics or [],
+            "ids": [p["id"] for p in papers],
+            "papers": papers,
+        })
+    except Exception as exc:
+        return tool_error(f"Hugging Face daily papers failed: {exc}", code="upstream")
 
 
 @mcp.tool()
