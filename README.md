@@ -110,8 +110,8 @@ they need** in a single container on port 8080:
 
 ```bash
 cd build
-cp .env.example .env          # set your LLM provider + key; add TAVILY_API_KEY /
-                              # OPENTRIPMAP_API_KEY / ALPHA_VANTAGE_API_KEY for the
+cp .env.example .env          # set your LLM provider + key; add KEENABLE_API_KEY or
+                              # TAVILY_API_KEY / OPENTRIPMAP_API_KEY / ALPHA_VANTAGE_API_KEY for the
                               # apps that use them
 docker compose up --build     # first build is large (cuga + Chromium + MCP deps)
 # open http://localhost:8080
@@ -276,7 +276,7 @@ server-side, so your laptop only needs an LLM provider):
 
 | Server | Capabilities |
 |---|---|
-| `web` | `web_search` (Tavily), `fetch_webpage`, `fetch_feed`, YouTube transcripts |
+| `web` | `web_search` (Keenable or Tavily), `fetch_webpage`, `fetch_feed`, YouTube transcripts |
 | `knowledge` | Wikipedia, arXiv, Semantic Scholar |
 | `geo` | `geocode`, `get_weather`, `find_hikes`, `search_attractions`, `get_sunrise_sunset` |
 | `finance` | `get_crypto_price` (CoinGecko), `get_stock_quote` (Alpha Vantage) |

@@ -1,7 +1,7 @@
 """mcp-web — generic web I/O primitives.
 
 Tools:
-  - web_search(query, max_results)           Tavily
+  - web_search(query, max_results)           Keenable or Tavily
   - fetch_webpage(url, max_chars)            readable text extraction
   - fetch_webpage_links(url, limit)          enumerate outbound links
   - fetch_feed(url, max_items)               RSS/Atom via feedparser
@@ -15,6 +15,8 @@ from __future__ import annotations
 import os
 import sys
 from pathlib import Path
+
+import httpx
 
 _HERE = Path(__file__).resolve().parent
 _SERVERS_ROOT = _HERE.parent
@@ -38,9 +40,44 @@ except Exception:  # noqa: BLE001 — tracking is optional, never block the serv
 mcp = make_server("mcp-web")
 
 
+KEENABLE_SEARCH_URL = "https://api.keenable.ai/v1/search"
+
+
+def _keenable_search(query: str, max_results: int, api_key: str) -> dict:
+    """Search Keenable and return the result fields apps read from Tavily."""
+    resp = httpx.post(
+        KEENABLE_SEARCH_URL,
+        headers={"X-API-Key": api_key},
+        json={
+            "query": query,
+            "mode": "realtime",
+            "max_results": max_results,
+            "snippet_max_length": 1000,
+            "disable_cards": True,
+        },
+        timeout=float(os.getenv("MCP_HTTP_TIMEOUT", "20")),
+    )
+    resp.raise_for_status()
+    results = resp.json().get("results")
+    if not isinstance(results, list):
+        raise ValueError("response has no results list")
+    return {
+        "query": query,
+        "results": [
+            {
+                "title": r.get("title") or "",
+                "url": r.get("url") or "",
+                "content": r.get("snippet") or "",
+                "published_date": r.get("published_at"),
+            }
+            for r in results
+        ],
+    }
+
+
 @mcp.tool()
 def web_search(query: str, max_results: int = 6) -> str:
-    """Search the web via Tavily and return recent, relevant results.
+    """Search the web and return recent, relevant results.
 
     Use this when you need current facts, news, or information not in training data.
     Returns title, URL, snippet, and published date per result.
@@ -50,11 +87,28 @@ def web_search(query: str, max_results: int = 6) -> str:
         max_results: Number of results (default 6, max 20).
 
     Env:
-        TAVILY_API_KEY must be set.
+        KEENABLE_API_KEY or TAVILY_API_KEY must be set. Keenable is used when both
+        are; WEB_SEARCH_PROVIDER=tavily (or keenable) picks one explicitly.
     """
+    provider = os.getenv("WEB_SEARCH_PROVIDER", "").strip().lower()
+    if provider not in ("", "keenable", "tavily"):
+        return tool_error("WEB_SEARCH_PROVIDER must be keenable or tavily.", code="bad_config")
+    keenable_key = os.getenv("KEENABLE_API_KEY")
+    if provider == "keenable" and not keenable_key:
+        return tool_error("KEENABLE_API_KEY not set on the MCP server.", code="missing_key")
+    if keenable_key and provider != "tavily":
+        try:
+            raw = _keenable_search(query, min(max_results, 20), keenable_key)
+            track_call("keenable", app="mcp-web")
+            return tool_result(raw)
+        except Exception as exc:
+            track_call("keenable", app="mcp-web", ok=False, code=classify_error(exc))
+            return tool_error(f"Keenable search failed: {exc}", code="upstream")
+
     api_key = os.getenv("TAVILY_API_KEY")
     if not api_key:
-        return tool_error("TAVILY_API_KEY not set on the MCP server.", code="missing_key")
+        missing = "TAVILY_API_KEY" if provider == "tavily" else "KEENABLE_API_KEY or TAVILY_API_KEY"
+        return tool_error(f"{missing} not set on the MCP server.", code="missing_key")
     try:
         from tavily import TavilyClient
     except ImportError:
