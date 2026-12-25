@@ -176,7 +176,7 @@ Read these in order if you're new:
 cuga-apps/
 ├── mcp_servers/             8 MCP servers (7 hosted + invocable_apis) + shared _core
 │   ├── _core/               http, errors, html, FastMCP bootstrap
-│   ├── web/                 Tavily, fetch, RSS, YouTube
+│   ├── web/                 Keenable/Tavily, fetch, RSS, YouTube
 │   ├── knowledge/           Wikipedia, arXiv, Semantic Scholar
 │   ├── geo/                 Nominatim, Overpass, OpenTripMap, wttr.in
 │   ├── finance/             CoinGecko, Alpha Vantage

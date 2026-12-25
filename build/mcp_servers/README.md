@@ -26,7 +26,7 @@ services on IBM Cloud Code Engine — *not* the all-in-one bundle in
 
 | Server | Port | CE app | What it provides |
 |---|---|---|---|
-| `web` | 29100 | `cuga-apps-mcp-web` | Tavily search, fetch_webpage, RSS, YouTube transcripts |
+| `web` | 29100 | `cuga-apps-mcp-web` | Keenable or Tavily search, fetch_webpage, RSS, YouTube transcripts |
 | `knowledge` | 29101 | `cuga-apps-mcp-knowledge` | Wikipedia, arXiv, Semantic Scholar |
 | `geo` | 29102 | `cuga-apps-mcp-geo` | Nominatim, Overpass, OpenTripMap, wttr.in |
 | `finance` | 29103 | `cuga-apps-mcp-finance` | CoinGecko, Alpha Vantage |

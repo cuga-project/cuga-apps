@@ -69,7 +69,7 @@ export const MCP_SERVERS: McpServer[] = [
     name: 'Web',
     port: 29100,
     blurb: 'Search the live web, fetch pages, read feeds, pull video transcripts.',
-    sources: ['Tavily', 'BeautifulSoup', 'RSS / feedparser', 'YouTube'],
+    sources: ['Keenable or Tavily', 'BeautifulSoup', 'RSS / feedparser', 'YouTube'],
     tools: ['web_search', 'fetch_webpage', 'fetch_webpage_links', 'fetch_feed', 'search_feeds', 'get_youtube_video_info', 'get_youtube_transcript'],
     accent: 'blue',
     examples: [

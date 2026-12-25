@@ -11,7 +11,7 @@ There are **8 MCP server packages** here. They share a single image (`Dockerfile
 
 | Package | Port | Purpose |
 |---|---|---|
-| [web/](web/server.py) | 29100 | Tavily search, fetch_webpage, RSS, YouTube transcripts |
+| [web/](web/server.py) | 29100 | Keenable or Tavily search, fetch_webpage, RSS, YouTube transcripts |
 | [knowledge/](knowledge/server.py) | 29101 | Wikipedia, arXiv, Semantic Scholar |
 | [geo/](geo/server.py) | 29102 | Nominatim, Overpass, OpenTripMap, wttr.in |
 | [finance/](finance/server.py) | 29103 | CoinGecko, Alpha Vantage |
@@ -61,7 +61,7 @@ pip install tavily-python beautifulsoup4 feedparser youtube-transcript-api
 
 # 3) export any keys that server's tools need (optional — missing keys
 #    return a clean missing_key error, the server still starts):
-export TAVILY_API_KEY=...
+export KEENABLE_API_KEY=...   # or TAVILY_API_KEY
 
 # 4) run it (must be from cuga-apps/ — server.py imports apps._ports)
 python -m mcp_servers.web.server

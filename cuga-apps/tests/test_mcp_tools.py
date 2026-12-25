@@ -53,6 +53,18 @@ class TestMcpWeb:
         assert isinstance(data, dict)
         assert "results" in data or "answer" in data, f"unexpected payload: {data.keys()}"
 
+    @pytest.mark.needs_key("KEENABLE_API_KEY")
+    @pytest.mark.external
+    def test_web_search_with_keenable(self):
+        # Needs KEENABLE_API_KEY on the MCP server too, without WEB_SEARCH_PROVIDER=tavily.
+        data = _expect_ok(call_mcp_tool("web", "web_search", {
+            "query": "Anthropic Claude AI",
+            "max_results": 3,
+        }))
+        assert 0 < len(data["results"]) <= 3
+        for result in data["results"]:
+            assert result["title"] and result["url"] and result["content"]
+
     @pytest.mark.external
     def test_fetch_webpage(self):
         data = _expect_ok(call_mcp_tool("web", "fetch_webpage", {
